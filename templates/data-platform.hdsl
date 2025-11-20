@@ -1,0 +1,103 @@
+§AUTHOR
+*#creator=`HDSL Core`
+#organization=`DataPulse`
+*#created=`2025-11-20`
+
+§PRJ
+*#name=`DataPulse Pipeline`
+*#type=`backend`
+*#stack=[`Python`,`dbt`,`Supabase`,`Airflow`,`Metabase`]
+*#desc=`Telemetry ingestion + analytics mart for IoT devices`
+*#version=`3.0`
+
+§SCOPE
+*!LEVEL:MVP
+*!IMPLEMENTATION:Full_Stack
+!TIMEFRAME:`5 weeks`
+!EXCLUSIONS:[`EdgeML`,`MobileSDK`]
+
+§ARC
+*@Ingestion
+*&AirflowDAG
+&PythonWorkers
+~USE:@Database
+
+@Warehouse
+&Supabase(Postgres)
+&dbt
+
+@Analytics
+&Metabase
+
+§SUPABASE [STRICT]
+*#project_ref=`datapulse-prod`
+*#schemas=[`raw`,`staging`,`mart`]
+*#log_retention_days=30
+*#data_encryption=`enabled`
+*#env_vars=[`SUPABASE_URL`,`SUPABASE_SERVICE_ROLE_KEY`,`SUPABASE_ANON_KEY`]
+
+§CONSTRAINTS
+!STRICT:[DataModels,APIs,AirflowSchedules,dbtModels]
+!SEMI_FLEXIBLE:[Observability,Dashboarding]
+!FLEXIBLE:[Styling,InternalDocs]
+
+§MOD
+@DeviceEvent [STRICT]
+*#id::uuid
+*#event_id::uuid
+*#device_id::uuid
+*#recorded_at::timestamptz
+*#payload::jsonb
+*#ingested_at::timestamptz(default now())
+
+@DailySummary [STRICT]
+*#id::uuid
+*#device_id::uuid
+*#date::date
+*#avg_temp::numeric
+*#alerts_triggered::int
+
+§DATA_FLOW [STRICT]
+@IngestAndAggregate
+*#flow_steps=[
+  {name:"FetchBatch", components:["Airflow","Supabase"], description:"Pull events from ingestion bucket"},
+  {name:"UpsertRaw", components:["PythonWorker"], description:"Insert into raw.device_events"},
+  {name:"BuildMart", components:["dbt"], description:"Materialize mart.daily_summary"}
+]
+*#data_dependencies={
+  "raw.device_events → staging.events": ["event_id","device_id"],
+  "staging.events → mart.daily_summary": ["avg_temp","alerts"]
+}
+
+§API_DETAIL
+@IngestEndpoint
+*#endpoint=`POST /api/device-events`
+*#auth=`HMAC`
+*#rate_limit=`500 req/min`
+*#response={status:202}
+
+§FILE_STRUCTURE
+@Pipelines
+*#root=`/pipelines`
+*#structure={
+  "airflow/dags/": ["device_ingest.py"],
+  "workers/": ["ingest_worker.py"],
+  "dbt_project/": ["models/mart/daily_summary.sql"]
+}
+
+§PRIORITY
+*!P0:[EventIngestion,dbtMart,MetabaseDashboard]
+!P1:[AnomalyDetection]
+!P2:[SelfServeAPI]
+
+§USER_STORY
+@DataOpsLead
+*#story_1=`As a data lead I want dashboards refreshed hourly to inform ops`
+*#components=[MetabaseDashboard,AirflowSchedule]
+*#acceptance=[`Hourly refresh <= 10m`,`All failures alert Slack`]
+*#api_dependencies=["Supabase RPC refresh_mart"]
+
+§TEST
+@dbt
+#scenario_1=`daily_summary respects FK constraints`
+#expected_1=`dbt test unique_device_date passes`

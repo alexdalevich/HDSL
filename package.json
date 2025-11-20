@@ -1,0 +1,21 @@
+{
+  "name": "hdsl",
+  "version": "0.1.0",
+  "description": "Tooling and documentation for Hyper-Dense Specification Language",
+  "type": "module",
+  "scripts": {
+    "hdsl": "node tools/hdsl-cli/index.mjs",
+    "hdsl:validate": "node tools/hdsl-cli/index.mjs validate templates --report hdsl-report.json",
+    "hdsl:stats": "node tools/hdsl-cli/index.mjs stats . --report hdsl-stats.json --format json",
+    "hdsl:sync": "node tools/hdsl-cli/index.mjs sync .",
+    "mcp": "node tools/mcp-server/index.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "chalk": "^5.3.0",
+    "commander": "^11.1.0",
+    "express": "^4.19.2"
+  }
+}

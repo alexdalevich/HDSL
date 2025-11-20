@@ -1,0 +1,109 @@
+§AUTHOR
+*#creator=`HDSL Core`
+#organization=`MarketGrid`
+*#created=`2025-11-20`
+
+§PRJ
+*#name=`MarketGrid Commerce`
+*#type=`microservice`
+*#stack=[`NestJS`,`Supabase`,`Stripe`,`React`,`Redis`]
+*#desc=`Composable marketplace backend with storefront snippets`
+*#version=`3.0`
+
+§SCOPE
+*!LEVEL:FULL
+*!IMPLEMENTATION:Microservice
+!TIMEFRAME:`8 weeks`
+!EXCLUSIONS:[`WarehouseRobotics`,`InStorePOS`]
+
+§ARC
+*@Storefront
+*&React
+&Tailwind
+~USE:@Gateway:GraphQL
+
+@Gateway
+&NestJS
+&GraphQL
+~USE:@Services
+
+@Services
+&OrdersService
+&CatalogService
+&PaymentsService
+~USE:@Database
+
+@Database
+&Supabase(Postgres)
+&Redis
+
+§SUPABASE [STRICT]
+*#project_ref=`marketgrid-prod`
+*#schemas=[`public`,`inventory`,`orders`]
+*#realtime=`orders_updates`
+*#hooks=[`inventory.on_order_insert -> sync_stock`]
+*#env_vars=[`SUPABASE_URL`,`SUPABASE_ANON_KEY`,`SUPABASE_SERVICE_ROLE_KEY`]
+
+§CONSTRAINTS
+!STRICT:[DataModels,APIs,Supabase,Payments]
+!SEMI_FLEXIBLE:[Caching,Observability]
+!FLEXIBLE:[UIComponents,MarketingBlocks]
+
+§MOD
+@Product [STRICT]
+*#id::uuid
+*#slug::text(unique)
+*#title::text
+*#price_cents::int
+*#currency::text(iso4217)
+*#stock::int
+*#vendor_id::uuid
+
+@Order [STRICT]
+*#id::uuid
+*#buyer_id::uuid
+*#status::text(enum[pending,paid,fulfilled,cancelled])
+*#total_cents::int
+*#payment_intent_id::text
+~HAS:@OrderItem:items[]
+
+§API_DETAIL [STRICT]
+@GraphQLGateway
+*#file=`/services/gateway/schema.ts`
+*#endpoint=`POST /graphql`
+*#operations=[`query Products`,`mutation CreateOrder`]
+*#auth=`Supabase JWT`
+
+§INTEGRATION
+@PaymentsService>Stripe [STRICT]
+*#webhooks=["payment_intent.succeeded","payment_intent.payment_failed"]
+*#secret_env=`STRIPE_WEBHOOK_SECRET`
+
+§FILE_STRUCTURE
+@Backend
+*#root=`/services`
+*#structure={
+  "gateway/": ["main.ts","schema.ts"],
+  "orders/": ["orders.module.ts","orders.service.ts"],
+  "catalog/": ["catalog.module.ts"],
+  "payments/": ["payments.module.ts"]
+}
+
+§PRIORITY
+*!P0:[ProductCatalog,OrderPlacement,StripeCapture,InventorySync]
+!P1:[VendorPortal,PromoCodes]
+!P2:[MarketplaceAnalytics]
+
+§USER_STORY
+@VendorAdmin
+*#story_1=`As a vendor I sync Stripe payouts to confirm revenue`
+*#components=[VendorPortal,PayoutPage]
+*#api_dependencies=["POST /graphql","Stripe payouts API"]
+*#priority=`P1`
+
+§TEST
+@OrdersService
+#scenario_1=`reject order when stock depleted`
+#expected_1=`400 STOCK_OUT`
+#scenario_2=`emit realtime event on paid`
+#expected_2=`channel orders_updates broadcasts payload`

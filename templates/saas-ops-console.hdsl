@@ -1,0 +1,98 @@
+§AUTHOR
+*#creator=`HDSL Core`
+#organization=`OpsSuite`
+*#created=`2025-11-20`
+
+§PRJ
+*#name=`OpsSuite Control Panel`
+*#type=`fullstack`
+*#stack=[`Next.js`,`TypeScript`,`Supabase`,`Node.js`,`TailwindCSS`]
+*#desc=`Operational console for monitoring SaaS tenants, billing, and alerts`
+*#version=`3.0`
+
+§SCOPE
+*!LEVEL:MVP
+*!IMPLEMENTATION:Full_Stack
+!TIMEFRAME:`6 weeks`
+!EXCLUSIONS:[`MobileApp`,`UsagePredictionML`]
+
+§CONSTRAINTS
+!STRICT:[DataModels,APIs,Auth,FileStructure]
+!SEMI_FLEXIBLE:[UIComponents,Observability]
+!FLEXIBLE:[Styling,Animations]
+
+§ARC
+*@Frontend
+*&Next.js13
+&TailwindCSS
+~USE:@Backend:REST
+
+@Backend
+&Node.js
+&Supabase Functions
+~USE:@Database
+
+@Database
+&Supabase(Postgres)
+
+§SUPABASE [STRICT]
+*#project_ref=`ops-suite-prod`
+*#schemas=[`public`,`auth`]
+*#policies=`docs/guides/prod-integrations.md#ops-suite-rls`
+*#env_vars=[`SUPABASE_URL`,`SUPABASE_ANON_KEY`,`SUPABASE_SERVICE_ROLE_KEY`]
+
+§MOD
+@Tenant [STRICT]
+*#id::uuid
+*#name::text
+*#plan::text(enum[starter,pro,enterprise])
+*#status::text(enum[active,suspended])
+*#billing_contact::jsonb
+#tags::text[]
+~HAS:@UsageMetric:usage[]
+
+@UsageMetric [STRICT]
+*#id::uuid
+*#tenant_id::uuid(fk Tenant.id)
+*#period::tstzrange
+*#requests::int
+*#storage_gb::numeric
+
+§API_DETAIL [STRICT]
+@TenantAPI
+*#file=`/backend/src/routes/tenant.ts`
+*#endpoint=`GET /api/tenants`
+*#parameters={plan: {type: "string", required: false}}
+*#response={status:200,body:{data:[Tenant],meta:{count:int}}}
+*#auth=`service-role`
+
+§FILE_STRUCTURE [STRICT]
+@Frontend
+*#root=`/frontend`
+*#structure={
+  "/app/(dashboard)/": ["page.tsx","layout.tsx"],
+  "/components/": {
+    "charts/": ["usage-area.tsx"],
+    "tables/": ["tenant-table.tsx"]
+  }
+}
+
+§PRIORITY
+*!P0:[TenantOverview,UsageCharts,BillingStatus,AlertingConfig]
+!P1:[AuditTrail,PlanUpgrade]
+!P2:[CustomDashboards]
+
+§USER_STORY [STRICT]
+@OpsAnalyst
+*#persona=`Ops analyst at SaaS vendor`
+*#story_1=`As an ops analyst I view tenant usage so I can prevent overages`
+*#components=[TenantTable,UsageAreaChart]
+*#api_dependencies=["GET /api/tenants","GET /api/usage"]
+*#priority=`P0`
+
+§TEST
+@TenantAPI
+#scenario_1=`returns tenants filtered by plan`
+#expected_1=`200 + data filtered`
+#scenario_2=`rejects without auth`
+#expected_2=`401`

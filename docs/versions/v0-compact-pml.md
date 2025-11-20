@@ -1,3 +1,12 @@
+# CompactPML (v0) — Legacy precursor
+
+_Status: archived / read-only_
+
+CompactPML is the proto-language that preceded HDSL. It validated whether a condensed, code-like format could describe full-stack projects in a way that AI tools interpret consistently.
+
+## Reference syntax
+
+```cpml
 <CPML>
 /* CompactPML: AI-friendly project specification language
  * Rules:
@@ -126,24 +135,20 @@ VERSION: 1.0
   naming: "camelCase for variables, PascalCase for components"
 }
 </CPML>
+```
 
+## Key benefits
 
-Key Benefits of CompactPML:
+- **Universal syntax** — borrows familiar programming constructs (comments, key/value pairs, indentation)
+- **Semantic markers** — prefixes such as `@`, `!`, and `-` separate entities, patterns, and lists
+- **Balanced density** — squeezes architecture, flows, models, and styles into a single readable block
+- **AI-optimized** — keeps terminology concrete so assistants can map structure directly into code scaffolds
 
-Universal Syntax - Uses patterns familiar to most programming languages: comments, key-value pairs, hierarchical structure
-Self-Documenting - Begins with clear explanation of syntax rules
-Semantic Markers - Different prefixes (@, !, -) make it easy to distinguish entity types
-Compact Representation - Avoids redundancy while preserving meaning
-Standard Patterns - Uses common industry patterns that any AI would recognize
-Domain-Agnostic Structure - Works for any project type (web, mobile, desktop)
-Balanced Detail - Provides enough information without overwhelming context limits
-Simple Hierarchy - Uses indentation to show structure (like Python/YAML)
-AI-Optimized Format - Designed to maximize information density while maintaining readability
+## AI outcomes
 
-This format allows AI to:
+CompactPML proved that assistants could:
 
-Quickly grasp project structure
-Understand component relationships
-Recognize standard patterns
-Generate appropriate code
-Maintain consistency across files
+- Quickly grasp project structure and component relationships
+- Reuse known patterns (auth, responsiveness, API schemas) without improvising
+- Maintain naming consistency across generated files
+- Translate a single document into end-to-end implementations with minimal clarification
